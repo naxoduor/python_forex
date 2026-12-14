@@ -1,0 +1,4 @@
+numpy>=1.24
+torch>=2.1
+metaapi-cloud-sdk>=29.1.1,<30
+python-dotenv>=1.0
