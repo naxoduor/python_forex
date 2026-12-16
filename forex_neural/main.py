@@ -9,6 +9,7 @@ from metaapi_cloud_sdk.metaapi.models import MetatraderCandle
 from .candle import ForexCandle
 from .network import ForexNeuralNetwork
 from .stream_processor import ForexStreamProcessor
+from .training import train_model
 
 
 def _to_forex_candle(candle: MetatraderCandle) -> ForexCandle:
@@ -44,7 +45,7 @@ class _MetaApiCandleListener(SynchronizationListener):
                 self._on_candle(_to_forex_candle(candle))
 
 
-async def _run() -> None:
+async def run_network(model: nn.Module) -> None:
     token = os.environ.get("METAAPI_TOKEN")
     account_id = os.environ.get("METAAPI_ACCOUNT_ID")
     if not token or not account_id:
@@ -54,7 +55,6 @@ async def _run() -> None:
 
     symbol = os.environ.get("METAAPI_SYMBOL", "EURUSD")
     timeframe = os.environ.get("METAAPI_TIMEFRAME", "1m")
-    model = ForexNeuralNetwork()
     processor = ForexStreamProcessor(model, symbol=symbol)
     api = MetaApi(token)
     connection = None
@@ -67,14 +67,19 @@ async def _run() -> None:
             await account.wait_connected()
 
         historical_candles = await account.get_historical_candles(
-            symbol, timeframe, None
+            symbol, timeframe, start_time=None, limit=1000
         )
         ordered_candles = sorted(
-            historical_candles or [], key=lambda candle: candle["time"]
+            (_to_forex_candle(candle) for candle in historical_candles),
+            key=lambda candle: candle.timestamp,
+        )
+        loss = train_model(model, ordered_candles)
+        print(
+            f"Trained on {len(ordered_candles)} HTTP candles for {symbol}; "
+            f"final loss: {loss:.4f}."
         )
         for candle in ordered_candles:
-            processor.on_candle(_to_forex_candle(candle))
-        print(f"Loaded {len(ordered_candles)} HTTP candles for {symbol}.")
+            processor.on_candle(candle)
 
         connection = account.get_streaming_connection()
         connection.add_synchronization_listener(
@@ -103,7 +108,7 @@ async def _run() -> None:
 
 def main() -> None:
     load_dotenv()
-    asyncio.run(_run())
+    asyncio.run(run_network(ForexNeuralNetwork()))
 
 
 if __name__ == "__main__":

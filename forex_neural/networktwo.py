@@ -111,7 +111,7 @@ class ForexTransformerNetwork(nn.Module):
         # Classification.
         logits = self.output(sequence)
 
-        return torch.softmax(logits, dim=-1)
+        return logits
 
     def get_network(self) -> "ForexTransformerNetwork":
 

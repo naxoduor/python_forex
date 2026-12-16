@@ -51,7 +51,9 @@ class ForexStreamProcessor:
 
         self.network.eval()
         with torch.no_grad():
-            probabilities = self.network(input_tensor)[0, -1]
+            outputs = self.network(input_tensor)
+            logits = outputs[0, -1] if outputs.ndim == 3 else outputs[0]
+            probabilities = torch.softmax(logits, dim=-1)
 
         prediction = int(torch.argmax(probabilities).item())
         confidence = float(probabilities[prediction].item())

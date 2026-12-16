@@ -26,7 +26,7 @@ class ForexNeuralNetwork(nn.Module):
         sequence = inputs.transpose(1, 2)
         sequence, _ = self.lstm1(sequence)
         sequence, _ = self.lstm2(sequence)
-        return torch.softmax(self.output(sequence), dim=-1)
+        return self.output(sequence)
 
     def get_network(self) -> "ForexNeuralNetwork":
         return self
